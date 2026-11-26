@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from "react";
 import {
+  Modal,
+  Pressable,
   View,
   ScrollView,
   StyleSheet,
@@ -14,7 +16,10 @@ import { useAuth } from "../../../hooks/useAuth";
 import { useResponsive } from "../../../hooks/useResponsive";
 import { Button } from "../../../components/common/Button";
 import { BarcodeScanner } from "../../../components/common/BarcodeScanner";
-import { barcodeService } from "../../../services/barcodeService";
+import {
+  barcodeService,
+  CustomerCodeNotFoundError,
+} from "../../../services/barcodeService";
 import { theme } from "@/src/styles/theme";
 
 export default function LoginScreen() {
@@ -22,45 +27,82 @@ export default function LoginScreen() {
   const navigator = useRouter();
   const insets = useSafeAreaInsets();
   const r = useResponsive();
-  const styles = useMemo(
-    () => createStyles(r, insets),
-    [r.width, r.height, insets],
-  );
+  const styles = useMemo(() => createStyles(r, insets), [r, insets]);
 
-  const { setUserFromBarcode, isLoading, error } = useAuth();
-  const [showBarcodeScanner, setShowBarcodeScanner] = useState(true);
+  const { login, setUserFromBarcode, isLoading, error, clearError } = useAuth();
+  const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
   const [employeeCode, setEmployeeCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [isPasswordModalVisible, setIsPasswordModalVisible] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const handleLogin = async (inputCode: string) => {
+  const handleContinue = async (inputCode = employeeCode) => {
     const code = inputCode.trim();
     if (!code) {
-      setLoginError("Vui lòng nhập mã nhân viên.");
+      setLoginError("Vui lòng nhập hoặc quét mã nhân viên/tài khoản.");
       return;
     }
 
     setShowBarcodeScanner(false);
     setIsProcessing(true);
     setLoginError(null);
+    clearError();
 
     try {
-      // Lấy dữ liệu khách hàng từ backend
-      const customerData = await barcodeService.getCustomerByBarcode(code);
+      try {
+        const employee = await barcodeService.getCustomerByBarcode(code);
+        if (employee.nghiviec) {
+          setLoginError("Nhân viên này đã nghỉ việc.");
+          return;
+        }
 
-      // Set user vào context
-      await setUserFromBarcode(customerData);
-
-      // Điều hướng đến trang chủ
-      navigator.replace("/bhnd/(main)/home");
+        await setUserFromBarcode(employee);
+        navigator.replace("/bhnd/(main)/home");
+      } catch (lookupError) {
+        if (lookupError instanceof CustomerCodeNotFoundError) {
+          setPassword("");
+          setIsPasswordModalVisible(true);
+          return;
+        }
+        throw lookupError;
+      }
     } catch (err: any) {
-      console.error("Employee login error:", err);
+      setLoginError(err.message || "Không thể kiểm tra mã. Vui lòng thử lại.");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleAccountLogin = async () => {
+    const username = employeeCode.trim();
+    if (!password) {
+      setLoginError("Vui lòng nhập mật khẩu.");
+      return;
+    }
+
+    setIsProcessing(true);
+    setLoginError(null);
+    clearError();
+    try {
+      await login({ username, password });
+      setIsPasswordModalVisible(false);
+      setPassword("");
+      navigator.replace("/seller");
+    } catch (err: any) {
       setLoginError(
-        err.message || "Không tìm thấy dữ liệu nhân viên. Vui lòng kiểm tra mã.",
+        err.message || "Đăng nhập thất bại. Vui lòng kiểm tra tài khoản.",
       );
     } finally {
       setIsProcessing(false);
     }
+  };
+
+  const closePasswordModal = () => {
+    setIsPasswordModalVisible(false);
+    setPassword("");
+    setLoginError(null);
+    clearError();
   };
 
   return (
@@ -84,7 +126,7 @@ export default function LoginScreen() {
             Bannoidia
           </Text>
           <Text style={styles.subtitle} maxFontSizeMultiplier={1.3}>
-            Nhập mã nhân viên hoặc quét mã để đăng nhập
+            Nhập mã nhân viên hoặc tài khoản để tiếp tục
           </Text>
         </View>
 
@@ -106,24 +148,28 @@ export default function LoginScreen() {
 
         <View style={styles.loginContainer}>
           <TextInput
-            accessibilityLabel="Mã nhân viên"
+            accessibilityLabel="Mã nhân viên hoặc tài khoản"
             style={styles.codeInput}
             value={employeeCode}
             onChangeText={(value) => {
               setEmployeeCode(value);
               setLoginError(null);
+              clearError();
             }}
-            placeholder="Nhập mã nhân viên"
+            placeholder="Mã nhân viên / tài khoản"
             placeholderTextColor={theme.colors.textMuted}
-            autoCapitalize="characters"
+            autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="go"
-            onSubmitEditing={() => void handleLogin(employeeCode)}
+            onSubmitEditing={() => void handleContinue()}
             editable={!isProcessing && !isLoading}
           />
+          {/* <Text style={styles.flowHint}>
+            Mã nhân viên vào BHND; tài khoản sẽ yêu cầu mật khẩu Seller.
+          </Text> */}
           <Button
-            label="Đăng nhập"
-            onPress={() => void handleLogin(employeeCode)}
+            label="Tiếp tục"
+            onPress={() => void handleContinue()}
             loading={isProcessing || isLoading}
             style={styles.reopenButton}
           />
@@ -142,12 +188,90 @@ export default function LoginScreen() {
 
       <BarcodeScanner
         isVisible={showBarcodeScanner}
-        onBarCodeScanned={handleLogin}
+        onBarCodeScanned={(code) => {
+          setEmployeeCode(code.trim());
+          setShowBarcodeScanner(false);
+          setLoginError(null);
+          void handleContinue(code);
+        }}
         onClose={() => {
           setShowBarcodeScanner(false);
         }}
-        title="Quét mã nhân viên"
+        title="Quét mã nhân viên hoặc tài khoản"
       />
+
+      <Modal
+        visible={isPasswordModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={closePasswordModal}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.passwordModal}>
+            <View style={styles.modalHeader}>
+              <View style={styles.modalHeading}>
+                <Text style={styles.modalTitle}>Đăng nhập Seller</Text>
+                <Text style={styles.modalSubtitle}>
+                  Tài khoản {employeeCode.trim()} cần mật khẩu
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Đóng"
+                onPress={closePasswordModal}
+                style={styles.closeButton}
+              >
+                <Ionicons
+                  name="close"
+                  size={r.ms(20)}
+                  color={theme.colors.textSecondary}
+                />
+              </Pressable>
+            </View>
+
+            {(loginError || error) && (
+              <View style={styles.errorContainer}>
+                <Text style={styles.errorText} maxFontSizeMultiplier={1.3}>
+                  {loginError || error}
+                </Text>
+              </View>
+            )}
+
+            <TextInput
+              accessibilityLabel="Mật khẩu tài khoản"
+              style={styles.codeInput}
+              value={password}
+              onChangeText={(value) => {
+                setPassword(value);
+                setLoginError(null);
+                clearError();
+              }}
+              placeholder="Nhập mật khẩu"
+              placeholderTextColor={theme.colors.textMuted}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="go"
+              onSubmitEditing={() => void handleAccountLogin()}
+              editable={!isProcessing && !isLoading}
+              autoFocus
+            />
+            <Button
+              label="Đăng nhập Seller"
+              onPress={() => void handleAccountLogin()}
+              loading={isProcessing || isLoading}
+              style={styles.reopenButton}
+            />
+            <Button
+              label="Quay lại"
+              variant="secondary"
+              onPress={closePasswordModal}
+              disabled={isProcessing || isLoading}
+              style={styles.cancelButton}
+            />
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -236,6 +360,14 @@ const createStyles = (
       color: theme.colors.text,
       fontSize: r.font(16),
     },
+    flowHint: {
+      maxWidth: 280,
+      alignSelf: "center",
+      color: theme.colors.textSecondary,
+      fontSize: r.font(12),
+      lineHeight: r.font(18),
+      marginBottom: r.ms(12),
+    },
     reopenButton: {
       width: "100%",
       maxWidth: 280,
@@ -247,6 +379,55 @@ const createStyles = (
       width: "100%",
       maxWidth: 280,
       borderRadius: theme.radius.md,
+      alignSelf: "center",
+      marginTop: r.ms(10),
+    },
+    modalOverlay: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: r.ms(20),
+      backgroundColor: theme.colors.overlay,
+    },
+    passwordModal: {
+      width: "100%",
+      maxWidth: 440,
+      padding: r.ms(20),
+      borderRadius: theme.radius.xl,
+      backgroundColor: theme.colors.surface,
+      ...theme.shadow.card,
+    },
+    modalHeader: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+      marginBottom: r.ms(18),
+    },
+    modalHeading: {
+      flex: 1,
+    },
+    modalTitle: {
+      color: theme.colors.text,
+      fontSize: r.font(20),
+      fontWeight: "800",
+    },
+    modalSubtitle: {
+      color: theme.colors.textSecondary,
+      fontSize: r.font(13),
+      marginTop: r.ms(5),
+    },
+    closeButton: {
+      width: r.ms(36),
+      height: r.ms(36),
+      alignItems: "center",
+      justifyContent: "center",
+      marginLeft: r.ms(10),
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.surfaceMuted,
+    },
+    cancelButton: {
+      width: "100%",
+      maxWidth: 280,
       alignSelf: "center",
       marginTop: r.ms(10),
     },

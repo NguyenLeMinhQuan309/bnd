@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { apiClient } from './api';
 import { mockUser } from './mockData';
 import { AuthUser, LoginRequest, LoginResponse, RegisterRequest, RegisterResponse, ChangePasswordRequest } from '../types';
@@ -5,22 +6,40 @@ import { AuthUser, LoginRequest, LoginResponse, RegisterRequest, RegisterRespons
 export const authService = {
   async login(data: LoginRequest): Promise<LoginResponse> {
     try {
-      return await apiClient.post<LoginResponse>('/account/login', data);
+      const response = await apiClient.post<{
+        account: {
+          _id?: string;
+          username: string;
+          name?: string;
+          role?: { code?: string; level?: number };
+          roleLevel?: number;
+          permissions?: string[];
+        };
+        token: string;
+      }>('/account/login', data);
+      if (!response.account?.username || !response.token) {
+        throw new Error('Invalid login response');
+      }
+
+      const user: AuthUser = {
+        _id: response.account._id,
+        code: response.account.username,
+        name: response.account.name,
+        roleCode: response.account.role?.code,
+        roleLevel:
+          response.account.roleLevel ?? response.account.role?.level ?? 0,
+        permissions: response.account.permissions || [],
+      };
+
+      return { user, token: response.token };
     } catch (error) {
       console.error('Login failed:', error);
-      // Fallback to mock data on error
-      if (data.code === mockUser.code && data.password === mockUser.password) {
-        const user: AuthUser = {
-          code: mockUser.code,
-          password: mockUser.password,
-        };
-        return {
-          user,
-          token: 'mock-token-' + Date.now(),
-          refreshToken: 'mock-refresh-token-' + Date.now(),
-        };
-      }
-      throw new Error('Invalid code or password');
+      const message = isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message || error.message
+        : error instanceof Error
+          ? error.message
+          : 'Login failed';
+      throw new Error(message);
     }
   },
 
@@ -32,7 +51,6 @@ export const authService = {
       // Fallback to mock data on error
       const user: AuthUser = {
         code: data.code,
-        password: data.password,
       };
       return {
         user,
@@ -84,7 +102,6 @@ export const authService = {
       console.error('Get current user failed:', error);
       return {
         code: mockUser.code,
-        password: mockUser.password,
       };
     }
   },

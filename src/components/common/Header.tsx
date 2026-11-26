@@ -27,7 +27,9 @@ interface HeaderProps {
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
   onLeftPress?: () => void;
+  leftAccessibilityLabel?: string;
   onRightPress?: () => void;
+  showUserActions?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -35,7 +37,9 @@ export const Header: React.FC<HeaderProps> = ({
   leftIcon,
   rightIcon,
   onLeftPress,
+  leftAccessibilityLabel,
   onRightPress,
+  showUserActions = true,
 }) => {
   const router = useRouter();
   const r = useResponsive();
@@ -67,7 +71,7 @@ export const Header: React.FC<HeaderProps> = ({
   const customerCode = user?.code;
 
   const loadNotifications = React.useCallback(async () => {
-    if (!customerCode) return;
+    if (!showUserActions || !customerCode) return;
 
     try {
       const storedReadIds = await AsyncStorage.getItem(
@@ -80,10 +84,10 @@ export const Header: React.FC<HeaderProps> = ({
     } catch (error) {
       console.warn("Không thể tải thông báo:", error);
     }
-  }, [customerCode]);
+  }, [customerCode, showUserActions]);
 
   React.useEffect(() => {
-    if (!customerCode) return;
+    if (!showUserActions || !customerCode) return;
 
     const initialLoad = setTimeout(() => {
       void loadNotifications();
@@ -95,7 +99,7 @@ export const Header: React.FC<HeaderProps> = ({
       clearTimeout(initialLoad);
       clearInterval(interval);
     };
-  }, [customerCode, loadNotifications]);
+  }, [customerCode, loadNotifications, showUserActions]);
 
   const toggleNotificationModal = () => {
     setNotificationModalVisible((prev) => !prev);
@@ -157,35 +161,42 @@ export const Header: React.FC<HeaderProps> = ({
       }
     >
       <View style={styles.leftActions}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Thông tin nhân viên"
-          onPress={() => setEmployeeModalVisible(true)}
-          style={styles.avatarButton}
-          activeOpacity={0.8}
-        >
-          {user?.code && failedAvatarCode !== user.code ? (
-            <Image
-              source={{ uri: getCustomerImageUrl(user.code) }}
-              style={styles.avatar}
-              onError={() => setFailedAvatarCode(user.code)}
-            />
-          ) : (
-            <View style={styles.avatarFallback}>
-              {initials ? (
-                <Text style={styles.avatarInitials}>{initials}</Text>
-              ) : (
-                <Ionicons
-                  name="person"
-                  size={r.ms(19)}
-                  color={theme.colors.primary}
-                />
-              )}
-            </View>
-          )}
-        </TouchableOpacity>
+        {showUserActions ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Thông tin nhân viên"
+            onPress={() => setEmployeeModalVisible(true)}
+            style={styles.avatarButton}
+            activeOpacity={0.8}
+          >
+            {user?.code && failedAvatarCode !== user.code ? (
+              <Image
+                source={{ uri: getCustomerImageUrl(user.code) }}
+                style={styles.avatar}
+                onError={() => setFailedAvatarCode(user.code)}
+              />
+            ) : (
+              <View style={styles.avatarFallback}>
+                {initials ? (
+                  <Text style={styles.avatarInitials}>{initials}</Text>
+                ) : (
+                  <Ionicons
+                    name="person"
+                    size={r.ms(19)}
+                    color={theme.colors.primary}
+                  />
+                )}
+              </View>
+            )}
+          </TouchableOpacity>
+        ) : null}
         {leftIcon ? (
-          <TouchableOpacity onPress={onLeftPress} style={styles.iconButton}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={leftAccessibilityLabel || "Điều hướng"}
+            onPress={onLeftPress}
+            style={styles.iconButton}
+          >
             {leftIcon}
           </TouchableOpacity>
         ) : null}
@@ -195,25 +206,29 @@ export const Header: React.FC<HeaderProps> = ({
         {title}
       </Text>
 
-      <TouchableOpacity
-        onPress={toggleNotificationModal}
-        style={[styles.iconButton, styles.bellButton]}
-      >
-        <View>
-          <Ionicons
-            name="notifications-outline"
-            size={r.ms(22)}
-            color={theme.colors.primary}
-          />
-          {unreadCount > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText} maxFontSizeMultiplier={1.1}>
-                {unreadCount}
-              </Text>
-            </View>
-          )}
-        </View>
-      </TouchableOpacity>
+      {showUserActions ? (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Thông báo"
+          onPress={toggleNotificationModal}
+          style={[styles.iconButton, styles.bellButton]}
+        >
+          <View>
+            <Ionicons
+              name="notifications-outline"
+              size={r.ms(22)}
+              color={theme.colors.primary}
+            />
+            {unreadCount > 0 && (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText} maxFontSizeMultiplier={1.1}>
+                  {unreadCount}
+                </Text>
+              </View>
+            )}
+          </View>
+        </TouchableOpacity>
+      ) : null}
 
       <Modal
         visible={isEmployeeModalVisible}

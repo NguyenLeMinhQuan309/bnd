@@ -1,18 +1,18 @@
-import React, { useEffect } from 'react';
-import { Stack } from 'expo-router';
-import { useRouter } from 'expo-router';
-import { useAuth } from '@/src/hooks/useAuth';
+import React, { useEffect } from "react";
+import { Stack, useRouter } from "expo-router";
+import { useAuth } from "@/src/hooks/useAuth";
 
 export default function AuthLayout() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading, authMode } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    // When user logs in, redirect to app
-    if (isAuthenticated) {
-      router.replace('/bhnd/(main)/home');
+    if (!isLoading && isAuthenticated) {
+      router.replace(
+        authMode === "employee" ? "/bhnd/(main)/home" : "/seller",
+      );
     }
-  }, [isAuthenticated]);
+  }, [authMode, isAuthenticated, isLoading, router]);
 
   return (
     <Stack

@@ -18,10 +18,11 @@ const isAuthUser = (value: unknown): value is AuthUser =>
 export interface AuthContextType {
   user: AuthUser | null;
   token: string | null;
+  authMode: "employee" | "account" | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
-  login: (customer: any) => Promise<void>;
+  login: (credentials: LoginRequest) => Promise<void>;
   register: (userData: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
   changePassword: (data: ChangePasswordRequest) => Promise<void>;
@@ -38,6 +39,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [authMode, setAuthMode] = useState<"employee" | "account" | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,19 +52,54 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           (await AsyncStorage.getItem("authUser")) ??
           (await AsyncStorage.getItem("userData")) ??
           (await AsyncStorage.getItem("user"));
+        const savedToken = await AsyncStorage.getItem("authToken");
+        const savedMode = await AsyncStorage.getItem("authMode");
 
         if (savedUser) {
           const parsedUser: unknown = JSON.parse(savedUser);
           if (isAuthUser(parsedUser)) {
-            if (isMounted) {
+            const restoredMode = savedToken
+              ? "account"
+              : savedMode === "employee"
+                ? "employee"
+                : null;
+            if (isMounted && restoredMode) {
               setUser(parsedUser);
-              setToken(await AsyncStorage.getItem("authToken"));
+              setToken(savedToken || null);
+              setAuthMode(restoredMode);
             }
 
-            await AsyncStorage.setItem("authUser", JSON.stringify(parsedUser));
+            if (restoredMode) {
+              await AsyncStorage.multiSet([
+                ["authUser", JSON.stringify(parsedUser)],
+                ["authMode", restoredMode],
+              ]);
+            } else {
+              await AsyncStorage.multiRemove([
+                "authUser",
+                "authToken",
+                "authMode",
+                "user",
+                "userData",
+              ]);
+            }
           } else {
-            await AsyncStorage.multiRemove(["authUser", "authToken"]);
+            await AsyncStorage.multiRemove([
+              "authUser",
+              "authToken",
+              "authMode",
+              "user",
+              "userData",
+            ]);
           }
+        } else {
+          await AsyncStorage.multiRemove([
+            "authUser",
+            "authToken",
+            "authMode",
+            "user",
+            "userData",
+          ]);
         }
       } catch (err) {
         console.error("Failed to restore login session:", err);
@@ -79,20 +116,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, []);
 
-  const login = useCallback(async (customer: any) => {
+  const login = useCallback(async (credentials: LoginRequest) => {
     try {
       setIsLoading(true);
       setError(null);
-      console.log("Customer data:", customer);
 
-      const response = await authService.login(customer);
+      const response = await authService.login(credentials);
       await AsyncStorage.multiSet([
         ["authUser", JSON.stringify(response.user)],
         ["authToken", response.token],
+        ["authMode", "account"],
       ]);
       setUser(response.user);
       setToken(response.token);
-      console.log("User logged in:", response.user);
+      setAuthMode("account");
     } catch (err: any) {
       const errorMessage = err.message || "Login failed";
       setError(errorMessage);
@@ -111,9 +148,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       await AsyncStorage.multiSet([
         ["authUser", JSON.stringify(response.user)],
         ["authToken", response.token],
+        ["authMode", "account"],
       ]);
       setUser(response.user);
       setToken(response.token);
+      setAuthMode("account");
     } catch (err: any) {
       const errorMessage = err.message || "Registration failed";
       setError(errorMessage);
@@ -139,11 +178,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       await AsyncStorage.multiRemove([
         "authToken",
         "authUser",
+        "authMode",
         "user",
         "userData",
       ]);
       setUser(null);
       setToken(null);
+      setAuthMode(null);
     } catch (err: any) {
       console.error("Logout error:", err);
     } finally {
@@ -171,20 +212,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const setUserFromBarcode = useCallback(async (userData: AuthUser) => {
-    console.log("Setting user from barcode:", userData);
-    await AsyncStorage.setItem("authUser", JSON.stringify(userData));
-    await AsyncStorage.removeItem("authToken");
+    await AsyncStorage.multiSet([
+      ["authUser", JSON.stringify(userData)],
+      ["authMode", "employee"],
+    ]);
+    await AsyncStorage.multiRemove(["authToken", "user", "userData"]);
     setUser(userData);
     setToken(null);
+    setAuthMode("employee");
   }, []);
-
-  useEffect(() => {
-    console.log("User:", user);
-  }, [user]);
 
   const value: AuthContextType = {
     user,
     token,
+    authMode,
     isAuthenticated: !!user,
     isLoading,
     error,

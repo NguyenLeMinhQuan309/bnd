@@ -1,10 +1,9 @@
-import { useEffect } from "react";
 import { Redirect } from "expo-router";
 import { useAuth } from "../hooks/useAuth";
 import { View, ActivityIndicator } from "react-native";
 
 export default function RootIndex() {
-  const { isLoading, isAuthenticated } = useAuth();
+  const { isLoading, isAuthenticated, authMode } = useAuth();
 
   if (isLoading) {
     return (
@@ -22,7 +21,15 @@ export default function RootIndex() {
   }
 
   if (isAuthenticated) {
-    return <Redirect href="/bhnd/(main)/home" />;
+    return (
+      <Redirect
+        href={
+          authMode === "employee"
+            ? "/bhnd/(main)/home"
+            : "/seller"
+        }
+      />
+    );
   }
 
   return <Redirect href="/bhnd/(auth)/login" />;

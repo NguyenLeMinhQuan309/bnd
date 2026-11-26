@@ -3,22 +3,25 @@
  */
 
 export interface AuthUser {
+  _id?: string;
   code: string;
   name?: string;
-  password?: string;
   address?: string;
   nghiviec?: boolean;
+  roleCode?: string;
+  roleLevel?: number;
+  permissions?: string[];
 }
 
 export interface LoginRequest {
-  code: string;
+  username: string;
   password: string;
 }
 
 export interface LoginResponse {
   user: AuthUser;
   token: string;
-  refreshToken: string;
+  refreshToken?: string;
 }
 
 export interface RegisterRequest {

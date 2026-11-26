@@ -10,6 +10,7 @@ import {
   RefreshControl,
   Alert,
   Modal,
+  Platform,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -24,6 +25,7 @@ import { CartItemComponent } from "../../../../components/cart/CartItem";
 import { Loading } from "../../../../components/common/Loading";
 import { EmptyState } from "../../../../components/common/EmptyState";
 import { Button } from "../../../../components/common/Button";
+import { WebDateInput } from "../../../../components/common/WebDateInput";
 import { formatPrice } from "../../../../utils/formatting";
 import { theme } from "@/src/styles/theme";
 
@@ -278,25 +280,35 @@ export default function CartScreen() {
           <Text style={styles.optionLabel} maxFontSizeMultiplier={1.3}>
             Ngày nhận
           </Text>
-          <TouchableOpacity
-            style={styles.dateButton}
-            onPress={() => setShowDatePicker(true)}
-            activeOpacity={0.8}
-          >
-            <Text
-              style={styles.dateButtonText}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.2}
+          {Platform.OS === "web" ? (
+            <View style={[styles.dateButton, styles.webDateButton]}>
+              <WebDateInput
+                value={desiredDate}
+                minimumDate={new Date()}
+                onChange={(date) => setDesiredDate(date)}
+              />
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={styles.dateButton}
+              onPress={() => setShowDatePicker(true)}
+              activeOpacity={0.8}
             >
-              {formatDeliveryDate(desiredDate)}
-            </Text>
-            <Ionicons
-              name="calendar-outline"
-              size={r.ms(17)}
-              color={theme.colors.primary}
-            />
-          </TouchableOpacity>
-          {showDatePicker && (
+              <Text
+                style={styles.dateButtonText}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
+                {formatDeliveryDate(desiredDate)}
+              </Text>
+              <Ionicons
+                name="calendar-outline"
+                size={r.ms(17)}
+                color={theme.colors.primary}
+              />
+            </TouchableOpacity>
+          )}
+          {Platform.OS !== "web" && showDatePicker && (
             <DateTimePicker
               value={desiredDate}
               mode="date"
@@ -817,6 +829,11 @@ const createStyles = (
       paddingVertical: r.ms(7),
       minHeight: 40,
       backgroundColor: theme.colors.surface,
+    },
+    webDateButton: {
+      paddingHorizontal: 0,
+      paddingVertical: 0,
+      overflow: "hidden",
     },
     dateButtonText: {
       flex: 1,

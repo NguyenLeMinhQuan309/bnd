@@ -94,6 +94,15 @@ export interface CreateOrderRequest {
     // — "productId" ở đây phải khớp field "id" (String) của Product, KHÔNG phải Mongo _id
     productId: string;
     quantity: number;
+    price?: number;
+    id?: string;
+    productName?: string;
+    specifications?: string;
+    description?: string;
+    unit?: string;
+    unitPrice?: number;
+    priceDate?: string;
+    totalPrice?: number;
   }[];
   total: number;
   deliveryRequest?: {

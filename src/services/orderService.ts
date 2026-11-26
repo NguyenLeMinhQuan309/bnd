@@ -20,13 +20,15 @@ export const orderService = {
 
   // Tạo đơn mới — ứng với OrderController.createOrder
   async createOrder(payload: CreateOrderRequest): Promise<Order> {
-    return apiClient.post('/order', payload);
+    return apiClient.post('/order', payload, {
+      headers: { 'X-Client-Source': 'seller' },
+    });
   },
 
   async createOrderFromApp(payload: CreateOrderRequest): Promise<Order> {
     return apiClient.post('/order/createOrderApp', payload);
   },
-  
+
   async cancelOrder(orderId: string, customerCode: string): Promise<Order> {
   return apiClient.patch(`/order/${orderId}/cancel`, { customerCode });
   
