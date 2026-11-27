@@ -8,7 +8,10 @@ export default function SellerLayout() {
   const { isAuthenticated, isLoading, authMode, token, user, logout } =
     useAuth();
   const router = useRouter();
-  const canCreateOrders = user?.permissions?.includes("order.create") ?? false;
+  const hasSellerAccess =
+    user?.permissions?.some(
+      (permission) => permission === "order.create" || permission === "order.read",
+    ) ?? false;
 
   useEffect(() => {
     if (isLoading) return;
@@ -23,12 +26,12 @@ export default function SellerLayout() {
     return null;
   }
 
-  if (!canCreateOrders) {
+  if (!hasSellerAccess) {
     return (
       <View style={styles.accessDenied}>
         <Text style={styles.title}>Không có quyền truy cập</Text>
         <Text style={styles.description}>
-          Tài khoản này chưa được cấp quyền tạo đơn hàng.
+          Tài khoản này chưa được cấp quyền xem hoặc tạo đơn hàng.
         </Text>
         <Pressable
           style={styles.logoutButton}

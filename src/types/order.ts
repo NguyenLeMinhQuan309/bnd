@@ -50,6 +50,7 @@ export interface Order {
     hasIce?: boolean;
     hasStyrofoamBox?: boolean;
     note?: string;
+    requestNote?: string;
     deliveryAddress?: string;
   };
   deliveryConfirmation?: {
@@ -61,8 +62,9 @@ export interface Order {
     confirmedAt?: string;
     status?: 'pending' | 'confirmed' | 'changed' | 'cancelled';
      shippingFee?: number;
+    note?: string;
     styrofoamBox?: {
-      id?: string;
+      id?: string | { _id?: string; id?: string; name?: string };
       name?: string;
       quantity: number;
       unitPrice: number;
@@ -126,3 +128,7 @@ export interface CreateOrderRequest {
   issuedByName?: string;
   orderDate?: string;
 }
+
+export type UpdateOrderRequest = Partial<Omit<Order, "items">> & {
+  items?: CreateOrderRequest["items"];
+};

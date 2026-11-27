@@ -210,7 +210,7 @@ export default function LoginScreen() {
           <View style={styles.passwordModal}>
             <View style={styles.modalHeader}>
               <View style={styles.modalHeading}>
-                <Text style={styles.modalTitle}>Đăng nhập Seller</Text>
+                <Text style={styles.modalTitle}>Đăng nhập trang Bán Hàng</Text>
                 <Text style={styles.modalSubtitle}>
                   Tài khoản {employeeCode.trim()} cần mật khẩu
                 </Text>
@@ -257,7 +257,7 @@ export default function LoginScreen() {
               autoFocus
             />
             <Button
-              label="Đăng nhập Seller"
+              label="Đăng nhập trang Bán Hàng"
               onPress={() => void handleAccountLogin()}
               loading={isProcessing || isLoading}
               style={styles.reopenButton}

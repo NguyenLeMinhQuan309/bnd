@@ -8,9 +8,7 @@ export default function AuthLayout() {
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      router.replace(
-        authMode === "employee" ? "/bhnd/(main)/home" : "/seller",
-      );
+      router.replace(authMode === "employee" ? "/bhnd/(main)/home" : "/seller");
     }
   }, [authMode, isAuthenticated, isLoading, router]);
 

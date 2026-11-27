@@ -1,5 +1,5 @@
 import { apiClient } from './api';
-import { Order, CreateOrderRequest } from '../types';
+import { Order, CreateOrderRequest, UpdateOrderRequest } from '../types';
 
 export const orderService = {
   // Toàn bộ đơn hàng (dành cho admin) — ứng với OrderController.getOrders
@@ -8,7 +8,7 @@ export const orderService = {
   },
 
   // Đơn hàng của 1 khách hàng — ứng với OrderController.getOrdersByCustomerCode
-  // ⚠️ App mobile PHẢI dùng hàm này, không dùng getOrders() ở trên
+  // Customer-facing screens use this; admin/Seller order lists use getOrders().
   async getOrdersByCustomerCode(customerCode: string): Promise<Order[]> {
     return apiClient.get(`/order/by-customer/${customerCode}`);
   },
@@ -29,8 +29,15 @@ export const orderService = {
     return apiClient.post('/order/createOrderApp', payload);
   },
 
+  async updateOrder(orderId: string, payload: UpdateOrderRequest): Promise<Order> {
+    return apiClient.put(`/order/${orderId}`, payload);
+  },
+
+  async deleteOrder(orderId: string): Promise<{ message: string }> {
+    return apiClient.delete(`/order/${encodeURIComponent(orderId)}`);
+  },
+
   async cancelOrder(orderId: string, customerCode: string): Promise<Order> {
-  return apiClient.patch(`/order/${orderId}/cancel`, { customerCode });
-  
-},
+    return apiClient.patch(`/order/${orderId}/cancel`, { customerCode });
+  },
 };
