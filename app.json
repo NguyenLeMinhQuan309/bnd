@@ -3,7 +3,7 @@
     "name": "BND",
     "slug": "bannoidia",
     "version": "1.0.0",
-    "icon": "./src/assets/icons/logo.png",
+    "icon": "./src/assets/icons/logoVF.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "assetBundlePatterns": [
