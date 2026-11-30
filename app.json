@@ -3,7 +3,7 @@
     "name": "BND",
     "slug": "bannoidia",
     "version": "1.0.0",
-    "icon": "./src/assets/icons/logoVF.png",
+    "icon": "./src/assets/icons/logo.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "assetBundlePatterns": [
@@ -22,7 +22,10 @@
       "usesCleartextTraffic": true
     },
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "favicon": "./src/assets/icons/logo.png",
+      "name": "BND",
+      "shortName": "BND"
     },
     "plugins": [
       "expo-router",

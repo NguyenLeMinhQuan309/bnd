@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  Image,
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -115,13 +116,11 @@ export default function LoginScreen() {
     >
       <View style={styles.content}>
         <View style={styles.logoContainer}>
-          <View style={styles.logoBadge}>
-            <Ionicons
-              name="scan"
-              size={r.ms(32)}
-              color={theme.colors.onPrimary}
-            />
-          </View>
+          <Image
+            source={require("../../../assets/icons/logoVF.png")}
+            style={styles.logoImage}
+            resizeMode="contain"
+          />
           <Text style={styles.title} maxFontSizeMultiplier={1.2}>
             Bannoidia
           </Text>
@@ -301,18 +300,10 @@ const createStyles = (
       alignItems: "center",
       marginBottom: r.isLandscape ? r.ms(24) : r.ms(48),
     },
-    // Huy hiệu đỏ chứa icon quét: điểm nhấn thương hiệu duy nhất của màn hình
-    logoBadge: {
-      width: r.ms(72),
-      height: r.ms(72),
-      borderRadius: theme.radius.xl,
-      backgroundColor: theme.colors.primary,
-      alignItems: "center",
-      justifyContent: "center",
+    logoImage: {
+      width: r.ms(128),
+      height: r.ms(128),
       marginBottom: r.ms(16),
-      ...theme.shadow.card,
-      shadowColor: theme.colors.primary,
-      shadowOpacity: 0.3,
     },
     title: {
       fontSize: r.font(34),
