@@ -35,6 +35,7 @@ interface OrderListFiltersProps {
   ) => void;
   sourceFilter: SourceFilter;
   onSourceFilterChange: (filter: SourceFilter) => void;
+  appNewOrderCount: number;
   activeAdvancedFilterCount: number;
   isFilterModalVisible: boolean;
   onOpenFilterModal: () => void;
@@ -56,6 +57,7 @@ export function OrderListFilters({
   onDateValueChange,
   sourceFilter,
   onSourceFilterChange,
+  appNewOrderCount,
   activeAdvancedFilterCount,
   isFilterModalVisible,
   onOpenFilterModal,
@@ -200,6 +202,7 @@ export function OrderListFilters({
               active={sourceFilter === key}
               onPress={() => onSourceFilterChange(key)}
               styles={styles}
+              badgeCount={key === "app" ? appNewOrderCount : undefined}
             />
           ))}
         </ScrollView>

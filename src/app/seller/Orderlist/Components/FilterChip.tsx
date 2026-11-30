@@ -8,6 +8,7 @@ interface FilterChipProps {
   active: boolean;
   onPress: () => void;
   styles: OrderListStyles;
+  badgeCount?: number;
 }
 
 export function FilterChip({
@@ -15,12 +16,20 @@ export function FilterChip({
   active,
   onPress,
   styles,
+  badgeCount,
 }: FilterChipProps) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={
+        badgeCount ? `${label}, ${badgeCount} đơn mới` : label
+      }
       accessibilityState={{ selected: active }}
-      style={[styles.filterChip, active && styles.filterChipActive]}
+      style={[
+        styles.filterChip,
+        badgeCount !== undefined && styles.filterChipWithBadge,
+        active && styles.filterChipActive,
+      ]}
       onPress={onPress}
     >
       <Text
@@ -28,6 +37,9 @@ export function FilterChip({
       >
         {label}
       </Text>
+      {badgeCount ? (
+        <Text style={styles.filterChipBadge}>{badgeCount}</Text>
+      ) : null}
     </Pressable>
   );
 }
