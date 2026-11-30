@@ -37,6 +37,7 @@ import { notificationService } from "@/src/services/notificationService";
 import { productService } from "@/src/services/productService";
 import { Order, OrderStatus, PaymentMethod, Product } from "@/src/types";
 import { formatPrice } from "@/src/utils/formatting";
+import { getLatestProductPrice } from "@/src/utils/productPrice";
 import { theme } from "@/src/styles/theme";
 
 type StatusFilter = "all" | OrderStatus;
@@ -93,18 +94,6 @@ const isCompanyDeliveryAddress = (value?: string) =>
 const isStyrofoamProduct = (product: Product) =>
   product.id.toUpperCase().includes("THUNGMOP");
 
-const getLatestProductPrice = (product?: Product) => {
-  if (!product?.prices.length) return 0;
-  const datedPrices = product.prices.filter((entry) => entry.date);
-  if (!datedPrices.length) return product.prices[0].price || 0;
-  return (
-    datedPrices.reduce((latest, entry) =>
-      new Date(entry.date!).getTime() > new Date(latest.date!).getTime()
-        ? entry
-        : latest,
-    ).price || 0
-  );
-};
 
 const getBoxProductId = (
   id?: string | { _id?: string; id?: string; name?: string },

@@ -22,6 +22,7 @@ import { useLocalSearchParams } from "expo-router";
 import { theme } from "@/src/styles/theme";
 import { useResponsive } from "@/src/hooks/useResponsive";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getLatestProductPrice } from "@/src/utils/productPrice";
 
 const MAX_CONTENT_WIDTH = 1200;
 
@@ -164,7 +165,7 @@ export default function ProductScreen() {
         await addItem(
           product._id,
           1,
-          product.prices?.[0]?.price || product.price || 0,
+          getLatestProductPrice(product),
         );
         Alert.alert("Thành công", `${product.name} đã được thêm vào giỏ hàng!`);
       } catch (err: any) {

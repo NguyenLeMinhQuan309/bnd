@@ -7,7 +7,7 @@ export interface Product {
   id: string;
   name: string;
   description: string;
-  prices: Array<{price?: number; date?: Date}>;
+  prices: Array<{price?: number; date?: Date | string}>;
   specifications: string;
   unit: string;
   originalPrice: number;

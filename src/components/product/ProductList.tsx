@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { Product } from "../../types";
 import { formatPrice } from "../../utils/formatting";
+import { getLatestProductPrice } from "../../utils/productPrice";
 import { useCart } from "../../hooks/useCart";
 import { theme } from "../../styles/theme";
 import { useResponsive } from "../../hooks/useResponsive";
@@ -49,7 +50,7 @@ export const ProductList: React.FC<ProductListProps> = ({
     }).start();
   }, [mountAnim]);
 
-  const price = product?.prices?.[0]?.price || 0;
+  const price = getLatestProductPrice(product);
 
   const handleAddToCart = async () => {
     if (isAdding) return; // chặn bấm liên tục / double submit

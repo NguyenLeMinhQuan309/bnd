@@ -21,6 +21,7 @@ import { ProductCard } from "../../../../components/product/ProductCard";
 import { Loading } from "../../../../components/common/Loading";
 import { EmptyState } from "../../../../components/common/EmptyState";
 import { theme } from "@/src/styles/theme";
+import { getLatestProductPrice } from "@/src/utils/productPrice";
 
 const MAX_CONTENT_WIDTH = 1100; // tablet/màn hình rộng: không giãn hết chiều ngang
 const PRODUCTS_PER_CATEGORY = 6; // số sản phẩm tối đa mỗi danh mục khi không tìm kiếm
@@ -187,7 +188,7 @@ export default function HomeScreen() {
         await addItem(
           product._id,
           1,
-          product.prices?.[0]?.price || product.price || 0,
+          getLatestProductPrice(product),
         );
         Alert.alert("Thành công", `${product.name} đã được thêm vào giỏ hàng!`);
       } catch (err: any) {

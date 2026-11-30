@@ -30,6 +30,7 @@ import {
 import { orderService } from "@/src/services/orderService";
 import { CreateOrderRequest, Order, Product } from "@/src/types";
 import { formatPrice } from "@/src/utils/formatting";
+import { getLatestPriceEntry, getLatestProductPrice } from "@/src/utils/productPrice";
 import { useResponsive } from "@/src/hooks/useResponsive";
 import { theme } from "@/src/styles/theme";
 
@@ -48,23 +49,7 @@ const normalizeText = (value: string) =>
     .trim();
 
 const getProductPrice = (product: Product): number => {
-  let latestPrice: number | undefined;
-  let latestDate = -Infinity;
-
-  for (const priceEntry of product.prices || []) {
-    if (typeof priceEntry.price !== "number") continue;
-
-    const parsedDate = priceEntry.date
-      ? new Date(priceEntry.date).getTime()
-      : 0;
-    const priceDate = Number.isFinite(parsedDate) ? parsedDate : 0;
-    if (latestPrice === undefined || priceDate > latestDate) {
-      latestPrice = priceEntry.price;
-      latestDate = priceDate;
-    }
-  }
-
-  return latestPrice ?? product.originalPrice ?? 0;
+  return getLatestProductPrice(product);
 };
 
 export default function SellerScreen() {
@@ -467,13 +452,7 @@ export default function SellerScreen() {
       setIsSubmitting(true);
       try {
         const items = cart.map(({ product, quantity, unitPrice }) => {
-          const latestPriceDate = product.prices?.reduce(
-            (latest, entry) =>
-              new Date(entry.date || 0) > new Date(latest?.date || 0)
-                ? entry
-                : latest,
-            product.prices[0],
-          )?.date;
+          const latestPriceDate = getLatestPriceEntry(product)?.date;
 
           return {
             id: product._id,

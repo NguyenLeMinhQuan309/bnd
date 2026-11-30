@@ -7,6 +7,7 @@ import { Header } from '../../../components/common/Header';
 import { Loading } from '../../../components/common/Loading';
 import { Button } from '../../../components/common/Button';
 import { formatPrice } from '../../../utils/formatting';
+import { getLatestProductPrice } from '../../../utils/productPrice';
 import { useCart } from '../../../hooks/useCart';
 
 export default function ProductDetailScreen() {
@@ -46,7 +47,7 @@ export default function ProductDetailScreen() {
 		if (!product) return;
 		setAdding(true);
 		try {
-				const price = product.prices?.[0]?.price || 0;
+				const price = getLatestProductPrice(product);
 				await addItem(product._id || product.id, quantity, price);
 			router.push('/bhnd/(main)/cart');
 		} catch (err) {
@@ -81,7 +82,7 @@ export default function ProductDetailScreen() {
 
 				<View style={styles.info}>
 					<Text style={styles.name}>{product.name}</Text>
-					<Text style={styles.price}>{formatPrice(product.prices?.[0]?.price || 0)}</Text>
+					<Text style={styles.price}>{formatPrice(getLatestProductPrice(product))}</Text>
 					<Text style={styles.specs}>{product.specifications}</Text>
 
 					<Text style={styles.desc}>{product.description}</Text>
