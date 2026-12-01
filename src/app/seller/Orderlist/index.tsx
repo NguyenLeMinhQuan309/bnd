@@ -33,7 +33,6 @@ import {
 import { useAuth } from "@/src/hooks/useAuth";
 import { useResponsive } from "@/src/hooks/useResponsive";
 import { orderService } from "@/src/services/orderService";
-import { notificationService } from "@/src/services/notificationService";
 import { productService } from "@/src/services/productService";
 import { Order, OrderStatus, PaymentMethod, Product } from "@/src/types";
 import { formatPrice } from "@/src/utils/formatting";
@@ -135,14 +134,12 @@ export default function SellerOrderListScreen() {
   const r = useResponsive();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const styles = useMemo(() => createStyles(r, insets), [r, insets]);
   const canUpdateOrders = user?.permissions?.includes("order.update") ?? false;
   const canDeleteOrders = user?.permissions?.includes("order.delete") ?? false;
 
   const [orders, setOrders] = useState<Order[]>([]);
-  const [appNewOrderNotificationCount, setAppNewOrderNotificationCount] =
-    useState<number | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -161,9 +158,6 @@ export default function SellerOrderListScreen() {
   const [isLoadingStyrofoamProducts, setIsLoadingStyrofoamProducts] =
     useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notificationError, setNotificationError] = useState<string | null>(
-    null,
-  );
   const [searchText, setSearchText] = useState("");
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -195,50 +189,10 @@ export default function SellerOrderListScreen() {
     }
   }, []);
 
-  const loadAppNewOrderCount = useCallback(async () => {
-    if (!token) {
-      setAppNewOrderNotificationCount(null);
-      setNotificationError(null);
-      return;
-    }
-
-    try {
-      const count = await notificationService.getUnreadCount();
-      setAppNewOrderNotificationCount(count);
-      setNotificationError(null);
-    } catch (loadError) {
-      setAppNewOrderNotificationCount(null);
-      setNotificationError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Không thể tải số thông báo đơn App mới.",
-      );
-    }
-  }, [token]);
-
-  const markOrderNotificationAsRead = useCallback(
-    async (order: Order) => {
-      if (!token || order.source !== "app") return;
-
-      try {
-        await notificationService.markOrderAsRead(order._id);
-        await loadAppNewOrderCount();
-      } catch (markError) {
-        setNotificationError(
-          markError instanceof Error
-            ? markError.message
-            : "Không thể đánh dấu thông báo đơn App đã đọc.",
-        );
-      }
-    },
-    [loadAppNewOrderCount, token],
-  );
-
   useFocusEffect(
     useCallback(() => {
       void loadOrders();
-      void loadAppNewOrderCount();
-    }, [loadAppNewOrderCount, loadOrders]),
+    }, [loadOrders]),
   );
 
   const filteredOrders = useMemo(() => {
@@ -335,8 +289,7 @@ export default function SellerOrderListScreen() {
       ).length,
     [orders],
   );
-  const appNewOrderCount =
-    appNewOrderNotificationCount ?? pendingAppOrderCount;
+  const appNewOrderCount = pendingAppOrderCount;
 
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = { all: orders.length };
@@ -351,11 +304,10 @@ export default function SellerOrderListScreen() {
     setIsRefreshing(true);
     try {
       await loadOrders();
-      await loadAppNewOrderCount();
     } finally {
       setIsRefreshing(false);
     }
-  }, [loadAppNewOrderCount, loadOrders]);
+  }, [loadOrders]);
 
   const updatePayment = useCallback(async () => {
     if (!selectedOrder) return;
@@ -742,9 +694,9 @@ export default function SellerOrderListScreen() {
     <View style={styles.container}>
       <SellerSidebar title="Danh sách đơn hàng" activeFeature="Orderlist" />
 
-      {error || notificationError ? (
+      {error ? (
         <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{error || notificationError}</Text>
+          <Text style={styles.errorText}>{error}</Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => void refreshOrders()}
@@ -766,7 +718,6 @@ export default function SellerOrderListScreen() {
             style={styles.orderItem}
             onPress={() => {
               setSelectedOrder(item);
-              void markOrderNotificationAsRead(item);
               setPaymentAmount(
                 String(item.customerPay || getOrderPayable(item)),
               );
