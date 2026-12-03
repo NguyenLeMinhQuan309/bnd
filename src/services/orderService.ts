@@ -1,11 +1,26 @@
 import { apiClient } from './api';
-import { Order, CreateOrderRequest, UpdateOrderRequest } from '../types';
+import {
+  Order,
+  PaginatedOrdersResponse,
+  CreateOrderRequest,
+  UpdateOrderRequest,
+} from '../types';
+
+function getOrders(params: {
+  page: number;
+  limit: number;
+}): Promise<PaginatedOrdersResponse>;
+function getOrders(): Promise<Order[]>;
+async function getOrders(params?: {
+  page: number;
+  limit: number;
+}): Promise<PaginatedOrdersResponse | Order[]> {
+  return apiClient.get('/order', { params, timeout: 30000 });
+}
 
 export const orderService = {
-  // Toàn bộ đơn hàng (dành cho admin) — ứng với OrderController.getOrders
-  async getOrders(): Promise<Order[]> {
-    return apiClient.get('/order', { timeout: 30000 });
-  },
+  // Paginated requests support infinite scrolling; no params preserve the legacy array response.
+  getOrders,
 
   // Đơn hàng của 1 khách hàng — ứng với OrderController.getOrdersByCustomerCode
   // Customer-facing screens use this; admin/Seller order lists use getOrders().

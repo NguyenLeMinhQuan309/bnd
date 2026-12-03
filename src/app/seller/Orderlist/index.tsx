@@ -1,5 +1,6 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   Modal,
@@ -93,6 +94,7 @@ const isCompanyDeliveryAddress = (value?: string) =>
 const isStyrofoamProduct = (product: Product) =>
   product.id.toUpperCase().includes("THUNGMOP");
 
+const ORDERS_PAGE_SIZE = 20;
 
 const getBoxProductId = (
   id?: string | { _id?: string; id?: string; name?: string },
@@ -172,22 +174,94 @@ export default function SellerOrderListScreen() {
     useState<DatePickerTarget>(null);
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Tiền mặt");
+  const nextOrdersPageRef = useRef(1);
+  const hasMoreOrdersRef = useRef(true);
+  const isLoadingMoreOrdersRef = useRef(false);
+  const ordersRequestGenerationRef = useRef(0);
+  const [isLoadingMoreOrders, setIsLoadingMoreOrders] = useState(false);
 
   const loadOrders = useCallback(async () => {
+    const requestGeneration = ++ordersRequestGenerationRef.current;
+    nextOrdersPageRef.current = 1;
+    hasMoreOrdersRef.current = true;
+    isLoadingMoreOrdersRef.current = false;
+    setIsLoadingMoreOrders(false);
+    setOrders([]);
+    setIsLoading(true);
+
     try {
-      const result = await orderService.getOrders();
-      setOrders(Array.isArray(result) ? result : []);
+      const result = await orderService.getOrders({
+        page: 1,
+        limit: ORDERS_PAGE_SIZE,
+      });
+      if (requestGeneration !== ordersRequestGenerationRef.current) return;
+
+      setOrders(result.data);
+      nextOrdersPageRef.current = result.pagination.page + 1;
+      hasMoreOrdersRef.current =
+        result.pagination.page < result.pagination.pages;
       setError(null);
     } catch (loadError) {
+      if (requestGeneration !== ordersRequestGenerationRef.current) return;
+      hasMoreOrdersRef.current = false;
       setError(
         loadError instanceof Error
           ? loadError.message
           : "Không thể tải danh sách đơn hàng.",
       );
     } finally {
-      setIsLoading(false);
+      if (requestGeneration === ordersRequestGenerationRef.current) {
+        setIsLoading(false);
+      }
     }
   }, []);
+
+  const loadMoreOrders = useCallback(async () => {
+    if (
+      isLoading ||
+      isLoadingMoreOrdersRef.current ||
+      !hasMoreOrdersRef.current
+    ) {
+      return;
+    }
+
+    isLoadingMoreOrdersRef.current = true;
+    setIsLoadingMoreOrders(true);
+    const requestGeneration = ordersRequestGenerationRef.current;
+    const page = nextOrdersPageRef.current;
+
+    try {
+      const result = await orderService.getOrders({
+        page,
+        limit: ORDERS_PAGE_SIZE,
+      });
+      if (requestGeneration !== ordersRequestGenerationRef.current) return;
+
+      setOrders((currentOrders) => {
+        const existingIds = new Set(currentOrders.map((order) => order._id));
+        return [
+          ...currentOrders,
+          ...result.data.filter((order) => !existingIds.has(order._id)),
+        ];
+      });
+      nextOrdersPageRef.current = result.pagination.page + 1;
+      hasMoreOrdersRef.current =
+        result.pagination.page < result.pagination.pages;
+      setError(null);
+    } catch (loadError) {
+      if (requestGeneration !== ordersRequestGenerationRef.current) return;
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "Không thể tải thêm đơn hàng.",
+      );
+    } finally {
+      if (requestGeneration === ordersRequestGenerationRef.current) {
+        isLoadingMoreOrdersRef.current = false;
+        setIsLoadingMoreOrders(false);
+      }
+    }
+  }, [isLoading]);
 
   useFocusEffect(
     useCallback(() => {
@@ -778,6 +852,15 @@ export default function SellerOrderListScreen() {
             tintColor={theme.colors.primary}
             colors={[theme.colors.primary]}
           />
+        }
+        onEndReached={() => void loadMoreOrders()}
+        onEndReachedThreshold={0.4}
+        ListFooterComponent={
+          isLoadingMoreOrders ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator color={theme.colors.primary} />
+            </View>
+          ) : undefined
         }
         showsVerticalScrollIndicator={false}
       />

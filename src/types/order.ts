@@ -82,8 +82,18 @@ export interface Order {
   address?: string | null; // Backend tự gắn thêm field này vào response (string, KHÔNG phải object như "shippingAddress" cũ)
 }
 
-// Backend trả THẲNG một mảng Order[], KHÔNG bọc { data, pagination }
+// Legacy response when the orders endpoint is requested without pagination.
 export type OrdersResponse = Order[];
+
+export interface PaginatedOrdersResponse {
+  data: Order[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+    pages: number;
+  };
+}
 
 export interface CreateOrderRequest {
   orderId?: string;
