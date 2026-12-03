@@ -4,7 +4,7 @@ import { Order, CreateOrderRequest, UpdateOrderRequest } from '../types';
 export const orderService = {
   // Toàn bộ đơn hàng (dành cho admin) — ứng với OrderController.getOrders
   async getOrders(): Promise<Order[]> {
-    return apiClient.get('/order');
+    return apiClient.get('/order', { timeout: 30000 });
   },
 
   // Đơn hàng của 1 khách hàng — ứng với OrderController.getOrdersByCustomerCode
