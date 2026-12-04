@@ -35,10 +35,8 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   title,
   leftIcon,
-  rightIcon,
   onLeftPress,
   leftAccessibilityLabel,
-  onRightPress,
   showUserActions = true,
 }) => {
   const router = useRouter();
@@ -46,8 +44,6 @@ export const Header: React.FC<HeaderProps> = ({
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
 
-  // Đo chiều cao thật của header để đặt popup thông báo ngay bên dưới,
-  // thay cho marginTop: 84 cố định
   const [headerHeight, setHeaderHeight] = React.useState(0);
   const styles = React.useMemo(
     () => createStyles(r, insets, headerHeight),
@@ -72,13 +68,11 @@ export const Header: React.FC<HeaderProps> = ({
 
   const loadNotifications = React.useCallback(async () => {
     if (!showUserActions || !customerCode) return;
-
     try {
       const storedReadIds = await AsyncStorage.getItem(
         `readNotifications:${customerCode}`,
       );
       setReadNotificationIds(storedReadIds ? JSON.parse(storedReadIds) : []);
-
       const data = await notificationService.getByCustomerCode(customerCode);
       setNotifications(data);
     } catch (error) {
@@ -88,13 +82,8 @@ export const Header: React.FC<HeaderProps> = ({
 
   React.useEffect(() => {
     if (!showUserActions || !customerCode) return;
-
-    const initialLoad = setTimeout(() => {
-      void loadNotifications();
-    }, 0);
-    const interval = setInterval(() => {
-      void loadNotifications();
-    }, 30000);
+    const initialLoad = setTimeout(() => void loadNotifications(), 0);
+    const interval = setInterval(() => void loadNotifications(), 30000);
     return () => {
       clearTimeout(initialLoad);
       clearInterval(interval);
@@ -107,25 +96,31 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   const unreadCount = notifications.filter(
-    (notification) => !readNotificationIds.includes(notification._id),
+    (n) => !readNotificationIds.includes(n._id),
   ).length;
+
+  const persistReadIds = async (ids: string[]) => {
+    setReadNotificationIds(ids);
+    if (customerCode) {
+      await AsyncStorage.setItem(
+        `readNotifications:${customerCode}`,
+        JSON.stringify(ids),
+      );
+    }
+  };
 
   const handleNotificationPress = async (
     notification: CustomerNotification,
   ) => {
-    const nextReadIds = readNotificationIds.includes(notification._id)
-      ? readNotificationIds
-      : [...readNotificationIds, notification._id];
-
-    setReadNotificationIds(nextReadIds);
-    if (customerCode) {
-      await AsyncStorage.setItem(
-        `readNotifications:${customerCode}`,
-        JSON.stringify(nextReadIds),
-      );
+    if (!readNotificationIds.includes(notification._id)) {
+      await persistReadIds([...readNotificationIds, notification._id]);
     }
     setNotificationModalVisible(false);
     router.push(`/bhnd/order/${notification.order}`);
+  };
+
+  const handleMarkAllRead = async () => {
+    await persistReadIds(notifications.map((n) => n._id));
   };
 
   const handleLogout = async () => {
@@ -147,11 +142,10 @@ export const Header: React.FC<HeaderProps> = ({
     .join("")
     .toUpperCase();
   const employee = user as
-    | (NonNullable<typeof user> & {
-        address?: string;
-        nghiviec?: boolean;
-      })
+    | (NonNullable<typeof user> & { address?: string; nghiviec?: boolean })
     | null;
+
+  const avatarFailed = !user?.code || failedAvatarCode === user.code;
 
   return (
     <View
@@ -160,7 +154,7 @@ export const Header: React.FC<HeaderProps> = ({
         setHeaderHeight(e.nativeEvent.layout.height)
       }
     >
-      <View style={styles.leftActions}>
+      <View style={styles.sideSlot}>
         {showUserActions ? (
           <TouchableOpacity
             accessibilityRole="button"
@@ -169,11 +163,11 @@ export const Header: React.FC<HeaderProps> = ({
             style={styles.avatarButton}
             activeOpacity={0.8}
           >
-            {user?.code && failedAvatarCode !== user.code ? (
+            {!avatarFailed ? (
               <Image
-                source={{ uri: getCustomerImageUrl(user.code) }}
+                source={{ uri: getCustomerImageUrl(user!.code) }}
                 style={styles.avatar}
-                onError={() => setFailedAvatarCode(user.code)}
+                onError={() => setFailedAvatarCode(user!.code)}
               />
             ) : (
               <View style={styles.avatarFallback}>
@@ -206,30 +200,36 @@ export const Header: React.FC<HeaderProps> = ({
         {title}
       </Text>
 
-      {showUserActions ? (
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Thông báo"
-          onPress={toggleNotificationModal}
-          style={[styles.iconButton, styles.bellButton]}
-        >
-          <View>
+      <View style={[styles.sideSlot, styles.sideSlotRight]}>
+        {showUserActions ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={
+              unreadCount > 0
+                ? `Thông báo, ${unreadCount} chưa đọc`
+                : "Thông báo"
+            }
+            onPress={toggleNotificationModal}
+            style={styles.bellButton}
+            activeOpacity={0.8}
+          >
             <Ionicons
-              name="notifications-outline"
-              size={r.ms(22)}
+              name={unreadCount > 0 ? "notifications" : "notifications-outline"}
+              size={r.ms(21)}
               color={theme.colors.primary}
             />
             {unreadCount > 0 && (
               <View style={styles.badge}>
                 <Text style={styles.badgeText} maxFontSizeMultiplier={1.1}>
-                  {unreadCount}
+                  {unreadCount > 9 ? "9+" : unreadCount}
                 </Text>
               </View>
             )}
-          </View>
-        </TouchableOpacity>
-      ) : null}
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
+      {/* Thông tin cá nhân */}
       <Modal
         visible={isEmployeeModalVisible}
         animationType="fade"
@@ -238,8 +238,16 @@ export const Header: React.FC<HeaderProps> = ({
         onRequestClose={() => setEmployeeModalVisible(false)}
         supportedOrientations={["portrait", "landscape"]}
       >
-        <View style={styles.employeeOverlay}>
-          <View style={styles.employeeCard}>
+        <TouchableOpacity
+          style={styles.employeeOverlay}
+          activeOpacity={1}
+          onPress={() => setEmployeeModalVisible(false)}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            style={styles.employeeCard}
+            onPress={() => {}}
+          >
             <View style={styles.popupHeader}>
               <Text style={styles.popupTitle} maxFontSizeMultiplier={1.2}>
                 Thông tin cá nhân
@@ -248,28 +256,29 @@ export const Header: React.FC<HeaderProps> = ({
                 onPress={() => setEmployeeModalVisible(false)}
                 accessibilityRole="button"
                 accessibilityLabel="Đóng"
+                style={styles.closeButton}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
                 <Ionicons
                   name="close"
-                  size={r.ms(22)}
+                  size={r.ms(18)}
                   color={theme.colors.textMuted}
                 />
               </TouchableOpacity>
             </View>
 
             <View style={styles.employeeIdentity}>
-              {user?.code && failedAvatarCode !== user.code ? (
+              {!avatarFailed ? (
                 <Image
-                  source={{ uri: getCustomerImageUrl(user.code) }}
+                  source={{ uri: getCustomerImageUrl(user!.code) }}
                   style={styles.employeeAvatar}
-                  onError={() => setFailedAvatarCode(user.code)}
+                  onError={() => setFailedAvatarCode(user!.code)}
                 />
               ) : (
                 <View style={[styles.employeeAvatar, styles.avatarFallback]}>
                   <Ionicons
                     name="person"
-                    size={r.ms(28)}
+                    size={r.ms(30)}
                     color={theme.colors.primary}
                   />
                 </View>
@@ -277,40 +286,28 @@ export const Header: React.FC<HeaderProps> = ({
               <Text style={styles.employeeName} maxFontSizeMultiplier={1.2}>
                 {user?.name || "Nhân viên"}
               </Text>
-              <Text style={styles.employeeCode} maxFontSizeMultiplier={1.2}>
-                Mã: {user?.code || "Chưa cập nhật"}
-              </Text>
+              <View style={styles.codePill}>
+                <Text style={styles.codePillText} maxFontSizeMultiplier={1.2}>
+                  Mã: {user?.code || "Chưa cập nhật"}
+                </Text>
+              </View>
             </View>
 
             {employee?.address ? (
-              <View style={styles.employeeInfoRow}>
-                <Ionicons
-                  name="location-outline"
-                  size={r.ms(18)}
-                  color={theme.colors.primary}
-                />
-                <Text
-                  style={styles.employeeInfoText}
-                  maxFontSizeMultiplier={1.3}
-                >
-                  {employee.address}
-                </Text>
-              </View>
+              <InfoRow
+                icon="location-outline"
+                text={employee.address}
+                styles={styles}
+                size={r.ms(18)}
+              />
             ) : null}
             {typeof employee?.nghiviec === "boolean" ? (
-              <View style={styles.employeeInfoRow}>
-                <Ionicons
-                  name="briefcase-outline"
-                  size={r.ms(18)}
-                  color={theme.colors.primary}
-                />
-                <Text
-                  style={styles.employeeInfoText}
-                  maxFontSizeMultiplier={1.3}
-                >
-                  {employee.nghiviec ? "Đã nghỉ việc" : "Đang làm việc"}
-                </Text>
-              </View>
+              <InfoRow
+                icon="briefcase-outline"
+                text={employee.nghiviec ? "Đã nghỉ việc" : "Đang làm việc"}
+                styles={styles}
+                size={r.ms(18)}
+              />
             ) : null}
 
             <TouchableOpacity
@@ -327,39 +324,78 @@ export const Header: React.FC<HeaderProps> = ({
                 Đăng xuất
               </Text>
             </TouchableOpacity>
-          </View>
-        </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
 
+      {/* Thông báo */}
       <Modal
         visible={isNotificationModalVisible}
         animationType="fade"
-        transparent={true}
-        statusBarTranslucent // để toạ độ tính từ mép trên màn hình trên cả iOS và Android
+        transparent
+        statusBarTranslucent
         onRequestClose={toggleNotificationModal}
         supportedOrientations={["portrait", "landscape"]}
       >
-        <View style={styles.popupOverlay}>
-          <View style={styles.popupCard}>
+        {/* Chạm ra ngoài để đóng */}
+        <TouchableOpacity
+          style={styles.popupOverlay}
+          activeOpacity={1}
+          onPress={toggleNotificationModal}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            style={styles.popupCard}
+            onPress={() => {}}
+          >
             <View style={styles.popupHeader}>
               <Text style={styles.popupTitle} maxFontSizeMultiplier={1.2}>
                 Thông báo
               </Text>
-              <TouchableOpacity
-                onPress={toggleNotificationModal}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Ionicons
-                  name="close"
-                  size={r.ms(22)}
-                  color={theme.colors.textMuted}
-                />
-              </TouchableOpacity>
+              <View style={styles.popupHeaderActions}>
+                {unreadCount > 0 && (
+                  <TouchableOpacity
+                    onPress={handleMarkAllRead}
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Text
+                      style={styles.markAllText}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      Đọc tất cả
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  onPress={toggleNotificationModal}
+                  style={styles.closeButton}
+                  accessibilityRole="button"
+                  accessibilityLabel="Đóng"
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Ionicons
+                    name="close"
+                    size={r.ms(18)}
+                    color={theme.colors.textMuted}
+                  />
+                </TouchableOpacity>
+              </View>
             </View>
+
             {notifications.length === 0 ? (
-              <Text style={styles.emptyText} maxFontSizeMultiplier={1.3}>
-                Chưa có thông báo
-              </Text>
+              <View style={styles.emptyBox}>
+                <View style={styles.emptyIcon}>
+                  <Ionicons
+                    name="notifications-off-outline"
+                    size={r.ms(26)}
+                    color={theme.colors.primary}
+                  />
+                </View>
+                <Text style={styles.emptyText} maxFontSizeMultiplier={1.3}>
+                  Chưa có thông báo
+                </Text>
+              </View>
             ) : (
               <FlatList
                 data={notifications}
@@ -371,79 +407,121 @@ export const Header: React.FC<HeaderProps> = ({
                     <TouchableOpacity
                       style={[
                         styles.notificationItem,
-                        isRead
-                          ? styles.readNotificationItem
-                          : styles.unreadNotificationItem,
+                        !isRead && styles.unreadNotificationItem,
                       ]}
                       onPress={() => handleNotificationPress(item)}
                       activeOpacity={0.7}
                     >
-                      <Text
-                        style={styles.notificationTitle}
-                        maxFontSizeMultiplier={1.3}
+                      <View
+                        style={[
+                          styles.notificationIcon,
+                          isRead && styles.notificationIconRead,
+                        ]}
                       >
-                        {item.title}
-                      </Text>
-                      <Text
-                        style={styles.notificationDate}
-                        maxFontSizeMultiplier={1.3}
-                      >
-                        {new Date(item.createdAt).toLocaleString("vi-VN")}
-                      </Text>
+                        <Ionicons
+                          name="receipt-outline"
+                          size={r.ms(17)}
+                          color={
+                            isRead
+                              ? theme.colors.textMuted
+                              : theme.colors.primary
+                          }
+                        />
+                      </View>
+                      <View style={styles.notificationBody}>
+                        <Text
+                          style={[
+                            styles.notificationTitle,
+                            isRead && styles.notificationTitleRead,
+                          ]}
+                          numberOfLines={2}
+                          maxFontSizeMultiplier={1.3}
+                        >
+                          {item.title}
+                        </Text>
+                        <Text
+                          style={styles.notificationDate}
+                          maxFontSizeMultiplier={1.3}
+                        >
+                          {new Date(item.createdAt).toLocaleString("vi-VN")}
+                        </Text>
+                      </View>
+                      {!isRead && <View style={styles.unreadDot} />}
                     </TouchableOpacity>
                   );
                 }}
               />
             )}
-          </View>
-        </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
     </View>
   );
 };
+
+function InfoRow({
+  icon,
+  text,
+  styles,
+  size,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>["name"];
+  text: string;
+  styles: ReturnType<typeof createStyles>;
+  size: number;
+}) {
+  return (
+    <View style={styles.employeeInfoRow}>
+      <View style={styles.infoIcon}>
+        <Ionicons name={icon} size={size} color={theme.colors.primary} />
+      </View>
+      <Text style={styles.employeeInfoText} maxFontSizeMultiplier={1.3}>
+        {text}
+      </Text>
+    </View>
+  );
+}
 
 const createStyles = (
   r: ReturnType<typeof useResponsive>,
   insets: { top: number; left: number; right: number },
   headerHeight: number,
 ) => {
-  const ICON_BOX = r.ms(24) + 16; // icon + padding 8 mỗi bên
+  const BOX = r.ms(40);
 
   return StyleSheet.create({
     header: {
       flexDirection: "row",
-      justifyContent: "space-between",
       alignItems: "center",
-      // Padding theo status bar/tai thỏ thật của thiết bị,
-      // nền header phủ luôn vùng status bar
       paddingTop: insets.top + r.ms(8),
-      paddingBottom: r.ms(8),
+      paddingBottom: r.ms(10),
       paddingLeft: insets.left + r.ms(16),
       paddingRight: insets.right + r.ms(16),
       backgroundColor: theme.colors.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border,
     },
-    leftActions: {
+    // Hai bên cùng bề rộng để tiêu đề luôn nằm chính giữa
+    sideSlot: {
+      width: BOX + r.ms(8),
       flexDirection: "row",
       alignItems: "center",
-      minWidth: ICON_BOX,
     },
+    sideSlotRight: { justifyContent: "flex-end" },
     avatarButton: {
-      width: ICON_BOX,
-      height: ICON_BOX,
+      width: BOX,
+      height: BOX,
       borderRadius: theme.radius.pill,
       overflow: "hidden",
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: theme.colors.primarySoft,
-      borderWidth: 1,
+      borderWidth: 2,
       borderColor: theme.colors.primaryBorder,
     },
     avatar: {
       width: "100%",
       height: "100%",
-      borderRadius: theme.radius.pill,
       backgroundColor: theme.colors.surfaceMuted,
     },
     avatarFallback: {
@@ -453,7 +531,7 @@ const createStyles = (
     },
     avatarInitials: {
       color: theme.colors.primary,
-      fontSize: r.font(12),
+      fontSize: r.font(13),
       fontWeight: "800",
     },
     title: {
@@ -461,28 +539,31 @@ const createStyles = (
       textAlign: "center",
       fontSize: r.font(18),
       fontWeight: "800",
-      color: theme.colors.primary,
+      letterSpacing: -0.2,
+      color: theme.colors.text,
     },
     iconButton: {
-      padding: 8,
-      minWidth: ICON_BOX,
-      minHeight: ICON_BOX,
+      width: BOX,
+      height: BOX,
       alignItems: "center",
       justifyContent: "center",
     },
-    // Chuông thông báo nằm trong vòng tròn đỏ nhạt
     bellButton: {
+      width: BOX,
+      height: BOX,
+      alignItems: "center",
+      justifyContent: "center",
       backgroundColor: theme.colors.primarySoft,
       borderRadius: theme.radius.pill,
     },
     badge: {
       position: "absolute",
-      top: -8,
-      right: -10,
-      minWidth: r.ms(17),
-      height: r.ms(17),
+      top: -3,
+      right: -3,
+      minWidth: r.ms(18),
+      height: r.ms(18),
       borderRadius: r.ms(9),
-      paddingHorizontal: 3,
+      paddingHorizontal: 4,
       backgroundColor: theme.colors.primary,
       borderWidth: 2,
       borderColor: theme.colors.surface,
@@ -492,25 +573,113 @@ const createStyles = (
     badgeText: {
       color: theme.colors.onPrimary,
       fontSize: r.font(10),
-      fontWeight: "700",
+      fontWeight: "800",
     },
+
+    // Popup thông báo
     popupOverlay: {
       flex: 1,
       alignItems: "flex-end",
-      backgroundColor: "rgba(24, 12, 12, 0.25)",
+      backgroundColor: "rgba(24, 12, 12, 0.3)",
     },
     popupCard: {
-      width: Math.min(360, r.width * 0.92),
+      width: Math.min(380, r.width * 0.92),
       maxHeight: r.height * 0.7,
       backgroundColor: theme.colors.surface,
-      borderRadius: theme.radius.lg,
+      borderRadius: theme.radius.xl,
       padding: r.ms(16),
-      marginTop: headerHeight + 4,
+      marginTop: headerHeight + 6,
       marginRight: insets.right + r.ms(12),
       ...theme.shadow.card,
-      shadowOpacity: 0.16,
-      elevation: 8,
+      shadowOpacity: 0.18,
+      elevation: 10,
     },
+    popupHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: r.ms(12),
+    },
+    popupHeaderActions: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: r.ms(12),
+    },
+    popupTitle: {
+      fontSize: r.font(17),
+      fontWeight: "800",
+      color: theme.colors.text,
+    },
+    markAllText: {
+      color: theme.colors.primary,
+      fontSize: r.font(12),
+      fontWeight: "700",
+    },
+    closeButton: {
+      width: r.ms(30),
+      height: r.ms(30),
+      borderRadius: theme.radius.pill,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.surfaceMuted,
+    },
+    emptyBox: { alignItems: "center", paddingVertical: r.ms(24) },
+    emptyIcon: {
+      width: r.ms(56),
+      height: r.ms(56),
+      borderRadius: theme.radius.pill,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.primarySoft,
+      marginBottom: r.ms(10),
+    },
+    emptyText: {
+      color: theme.colors.textSecondary,
+      fontSize: r.font(14),
+      textAlign: "center",
+    },
+    notificationItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: r.ms(10),
+      paddingVertical: r.ms(10),
+      paddingHorizontal: r.ms(10),
+      borderRadius: theme.radius.md,
+      marginBottom: 4,
+    },
+    unreadNotificationItem: { backgroundColor: theme.colors.primarySoft },
+    notificationIcon: {
+      width: r.ms(34),
+      height: r.ms(34),
+      borderRadius: theme.radius.pill,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.surface,
+    },
+    notificationIconRead: { backgroundColor: theme.colors.surfaceMuted },
+    notificationBody: { flex: 1 },
+    notificationTitle: {
+      color: theme.colors.text,
+      fontSize: r.font(14),
+      fontWeight: "700",
+    },
+    notificationTitleRead: {
+      fontWeight: "500",
+      color: theme.colors.textSecondary,
+    },
+    notificationDate: {
+      color: theme.colors.textMuted,
+      fontSize: r.font(12),
+      marginTop: 3,
+    },
+    unreadDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: theme.colors.primary,
+    },
+
+    // Popup nhân viên
     employeeOverlay: {
       flex: 1,
       alignItems: "center",
@@ -520,44 +689,61 @@ const createStyles = (
     },
     employeeCard: {
       width: "100%",
-      maxWidth: 620,
+      maxWidth: 420,
       padding: r.ms(20),
       borderRadius: theme.radius.xl,
       backgroundColor: theme.colors.surface,
       ...theme.shadow.card,
-      shadowOpacity: 0.16,
-      elevation: 8,
+      shadowOpacity: 0.18,
+      elevation: 10,
     },
     employeeIdentity: {
       alignItems: "center",
-      paddingVertical: r.ms(12),
-      marginBottom: r.ms(8),
+      paddingVertical: r.ms(8),
+      marginBottom: r.ms(12),
     },
     employeeAvatar: {
-      width: r.ms(76),
-      height: r.ms(76),
+      width: r.ms(84),
+      height: r.ms(84),
       marginBottom: r.ms(12),
       borderRadius: theme.radius.pill,
+      borderWidth: 3,
+      borderColor: theme.colors.primarySoft,
       backgroundColor: theme.colors.surfaceMuted,
     },
     employeeName: {
       color: theme.colors.text,
-      fontSize: r.font(18),
+      fontSize: r.font(19),
       fontWeight: "800",
       textAlign: "center",
     },
-    employeeCode: {
-      marginTop: r.ms(4),
-      color: theme.colors.textSecondary,
-      fontSize: r.font(13),
+    codePill: {
+      marginTop: r.ms(8),
+      paddingVertical: r.ms(4),
+      paddingHorizontal: r.ms(12),
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.primarySoft,
+    },
+    codePillText: {
+      color: theme.colors.primary,
+      fontSize: r.font(12),
+      fontWeight: "700",
     },
     employeeInfoRow: {
       flexDirection: "row",
-      alignItems: "flex-start",
-      gap: r.ms(10),
+      alignItems: "center",
+      gap: r.ms(12),
       paddingVertical: r.ms(10),
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border,
+    },
+    infoIcon: {
+      width: r.ms(32),
+      height: r.ms(32),
+      borderRadius: theme.radius.pill,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.primarySoft,
     },
     employeeInfoText: {
       flex: 1,
@@ -569,7 +755,7 @@ const createStyles = (
       alignItems: "center",
       justifyContent: "center",
       gap: r.ms(8),
-      minHeight: 46,
+      minHeight: 48,
       marginTop: r.ms(16),
       borderRadius: theme.radius.md,
       backgroundColor: theme.colors.dangerBg,
@@ -578,45 +764,6 @@ const createStyles = (
       color: theme.colors.danger,
       fontSize: r.font(14),
       fontWeight: "700",
-    },
-    popupHeader: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: r.ms(8),
-    },
-    popupTitle: {
-      fontSize: r.font(17),
-      fontWeight: "800",
-      color: theme.colors.text,
-    },
-    emptyText: {
-      color: theme.colors.textSecondary,
-      fontSize: r.font(14),
-      textAlign: "center",
-      paddingVertical: r.ms(20),
-    },
-    notificationItem: {
-      paddingVertical: r.ms(10),
-      paddingHorizontal: r.ms(10),
-      borderRadius: theme.radius.md,
-      marginBottom: 4,
-    },
-    unreadNotificationItem: {
-      backgroundColor: theme.colors.primarySoft,
-    },
-    readNotificationItem: {
-      opacity: 0.6,
-    },
-    notificationTitle: {
-      color: theme.colors.text,
-      fontSize: r.font(14),
-      fontWeight: "600",
-    },
-    notificationDate: {
-      color: theme.colors.textSecondary,
-      fontSize: r.font(12),
-      marginTop: 4,
     },
   });
 };
